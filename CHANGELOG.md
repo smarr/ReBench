@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
- -
+ - Re-running an experiment with all requested results already recorded exits successfully (#228).
 
 ## [1.4.0] Maintenance - 2026-08-27
 

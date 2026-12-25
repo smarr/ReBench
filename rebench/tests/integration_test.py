@@ -1,8 +1,10 @@
 # pylint: disable=redefined-outer-name
 from os import remove, environ
 from os.path import dirname, join, abspath, isfile
+from pathlib import Path
 from socket import gethostname
-from subprocess import call
+from subprocess import call, run
+from sys import executable
 
 import pytest
 
@@ -51,6 +53,56 @@ def test_rebench(rebench_cmd, rebench_conf, rebench_module_path, test_data_file)
             if "total" in l:
                 total_results += 1
         assert total_results == 80
+
+
+def test_rebench_succeeds_when_all_results_are_already_collected(tmp_path):
+    fixture_dir = dirname(__file__)
+    data_file = tmp_path / "results.data"
+    cmd = [
+        executable,
+        "-m",
+        "rebench.rebench",
+        "-R",
+        "--no-denoise",
+        "--quick",
+        "--data-file",
+        str(data_file),
+        "persistency.conf",
+    ]
+
+    first = run(cmd, cwd=fixture_dir, capture_output=True, check=False)
+    assert first.returncode == 0, first.stdout + first.stderr
+    data = data_file.read_bytes()
+    assert data
+
+    second = run(cmd, cwd=fixture_dir, capture_output=True, check=False)
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert data_file.read_bytes() == data
+
+
+def test_rebench_still_returns_failure_for_a_missing_benchmark(tmp_path):
+    fixture_dir = Path(__file__).parent
+    config = (fixture_dir / "persistency.conf").read_text(encoding="utf-8")
+    config_path = tmp_path / "missing.conf"
+    config_path.write_text(
+        config.replace("test-vm1.py", "nonexistent-benchmark.py"), encoding="utf-8"
+    )
+    data_file = tmp_path / "results.data"
+    cmd = [
+        executable,
+        "-m",
+        "rebench.rebench",
+        "-R",
+        "--no-denoise",
+        "--quick",
+        "--data-file",
+        str(data_file),
+        str(config_path),
+    ]
+
+    result = run(cmd, cwd=fixture_dir, capture_output=True, check=False)
+
+    assert result.returncode == 1, result.stdout + result.stderr
 
 
 _by_host = {
