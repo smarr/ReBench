@@ -822,7 +822,11 @@ class Executor(object):
             successful = True
             for run in self._runs:
                 run.report_job_completed(self._runs)
-                if run.is_failed:
+                # A run skipped because it already had enough saved data never
+                # recorded a successful execution in this process.
+                if run.is_failed and (
+                    run.run_failed() or not run.is_completed(self.ui)
+                ):
                     successful = False
             return successful or self._include_faulty
         finally:
